@@ -1,0 +1,23 @@
+@model AspCoreFirstApp.ViewModels.MovieCustomerViewModel
+
+@{
+    ViewData["Title"] = Model.Movie.Name;
+}
+
+<h2>@Model.Movie.Name</h2>
+
+<h4>Clients ayant réservé ce film</h4>
+
+@if (Model.Customers.Count == 0)
+{
+    <p>Aucun client n'a réservé ce film.</p>
+}
+else
+{
+    <ul>
+        @foreach (var customer in Model.Customers)
+        {
+            <li>@customer.Name</li>
+        }
+    </ul>
+}

@@ -1,0 +1,58 @@
+@model AspCoreFirstApp.Models.Movie
+
+@{
+    ViewData["Title"] = "Détails du Film";
+}
+
+<style>
+    .details {
+        display: flex;              /* image on the left, info on the right */
+        align-items: flex-start;
+        gap: 2rem;
+        width: 60%;
+        margin: 2rem auto;
+    }
+    .poster {
+        width: 160px;
+        height: 240px;
+        padding: .5rem;
+        font-size: .8rem;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+    }
+    .info-card {
+        min-width: 260px;
+        padding: 1rem 1.25rem;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+    }
+    .info-card dl {
+        display: grid;
+        grid-template-columns: max-content 1fr;  /* labels and values aligned */
+        gap: .4rem 1rem;
+        margin: 0;
+    }
+    .info-card dt { font-weight: bold; }
+    .info-card dd { margin: 0; }
+</style>
+
+<div class="details">
+    <div>
+        <h2>Détails du Film</h2>
+        <div class="poster">@Model.Name</div>
+    </div>
+
+    <div class="info-card">
+        <dl>
+            <dt>ID:</dt>
+            <dd>@Model.Id</dd>
+            <dt>Nom:</dt>
+            <dd>@Model.Name</dd>
+        </dl>
+    </div>
+</div>
+
+<div style="width: 60%; margin: 0 auto;">
+    <a asp-action="Index">← Retour à la liste</a> |
+    <a asp-controller="Customer" asp-action="ByMovie" asp-route-id="@Model.Id">Voir les clients</a>
+</div>
