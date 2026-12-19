@@ -1,7 +1,15 @@
+using AspCoreFirstApp.Data;
+using Microsoft.EntityFrameworkCore;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+
+// EF Core: registers ApplicationDbContext (Scoped = one instance per HTTP request).
+// The connection string comes from the configuration (user-secrets in development).
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 var app = builder.Build();
 

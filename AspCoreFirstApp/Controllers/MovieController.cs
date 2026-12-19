@@ -1,5 +1,6 @@
 using AspCoreFirstApp.Data;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace AspCoreFirstApp.Controllers;
 
@@ -8,19 +9,32 @@ namespace AspCoreFirstApp.Controllers;
 [Route("Movie")]
 public class MovieController : Controller
 {
+    private readonly ApplicationDbContext _db;
+
+    // The DI container injects the DbContext registered with AddDbContext in Program.cs.
+    public MovieController(ApplicationDbContext db) => _db = db;
+
     // GET /Movie  and  GET /Movie/Index
     [HttpGet("")]
     [HttpGet("Index")]
-    public IActionResult Index()
+    public async Task<IActionResult> Index()
     {
-        return View(InMemoryData.Movies);
+        var movies = await _db.Movies
+            .AsNoTracking()          // read-only: EF does not track changes on these entities
+            .OrderBy(m => m.Id)
+            .ToListAsync();          // the SQL query is sent here
+
+        return View(movies);
     }
 
-    // GET /Movie/Details/1  (question 7)
+    // GET /Movie/Details/1
     [HttpGet("Details/{id:int}")]
-    public IActionResult Details(int id)
+    public async Task<IActionResult> Details(int id)
     {
-        var movie = InMemoryData.Movies.FirstOrDefault(m => m.Id == id);
+        var movie = await _db.Movies
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.Id == id);
+
         if (movie is null)
             return NotFound();
 

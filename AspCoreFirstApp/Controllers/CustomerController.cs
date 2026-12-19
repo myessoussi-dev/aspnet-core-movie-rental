@@ -33,6 +33,6 @@ public class CustomerController : Controller
     public IActionResult CustomerDetails(int id)
     {
         var customer = InMemoryData.Customers.FirstOrDefault(c => c.Id == id);
-        return Content(customer is null ? "Client introuvable" : customer.Name ?? "");
+        return Content(customer is null ? "Client introuvable" : customer.Name);
     }
 }
