@@ -1,10 +1,12 @@
 using AspCoreFirstApp.Data;
+using AspCoreFirstApp.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
 namespace AspCoreFirstApp.Controllers;
 
-// Attribute routing (question 4): every URL is declared on the controller itself.
+// Attribute routing (TP1 question 4): every URL is declared on the controller itself.
 // Prefix shared by all actions of this controller.
 [Route("Movie")]
 public class MovieController : Controller
@@ -21,6 +23,7 @@ public class MovieController : Controller
     {
         var movies = await _db.Movies
             .AsNoTracking()          // read-only: EF does not track changes on these entities
+            .Include(m => m.Genre)   // JOIN Genres: fills movie.Genre (null otherwise)
             .OrderBy(m => m.Id)
             .ToListAsync();          // the SQL query is sent here
 
@@ -33,6 +36,7 @@ public class MovieController : Controller
     {
         var movie = await _db.Movies
             .AsNoTracking()
+            .Include(m => m.Genre)
             .FirstOrDefaultAsync(m => m.Id == id);
 
         if (movie is null)
@@ -41,19 +45,125 @@ public class MovieController : Controller
         return View(movie);
     }
 
-    // GET /Movie/Edit/1
-    [HttpGet("Edit/{id:int}")]
-    public IActionResult Edit(int id)
+    // GET /Movie/Create : empty form
+    [HttpGet("Create")]
+    public async Task<IActionResult> Create()
     {
-        return Content("Test Id" + id);
+        await LoadGenresAsync();
+        return View();
     }
 
-    // GET /Movie/released/2020/03  and  /Movie/released/2020  (questions 1-3)
+    // POST /Movie/Create
+    [HttpPost("Create")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create([Bind("Name,GenreId")] Movie movie)   // Id is never bound
+    {
+        await ValidateGenreAsync(movie.GenreId);
+        if (!ModelState.IsValid)
+        {
+            await LoadGenresAsync(movie.GenreId);
+            return View(movie);
+        }
+
+        _db.Movies.Add(movie);
+        await _db.SaveChangesAsync();
+        return RedirectToAction(nameof(Index));
+    }
+
+    // GET /Movie/Edit/1 : form pre-filled with the current values
+    [HttpGet("Edit/{id:int}")]
+    public async Task<IActionResult> Edit(int id)
+    {
+        var movie = await _db.Movies.FindAsync(id);
+        if (movie is null)
+            return NotFound();
+
+        await LoadGenresAsync(movie.GenreId);
+        return View(movie);
+    }
+
+    // POST /Movie/Edit/1
+    [HttpPost("Edit/{id:int}")]
+    [ValidateAntiForgeryToken]
+    // [FromRoute]: id comes ONLY from the URL. Without it, a form field "Id" would win over the route
+    // (form values are read before route values) and the POST could edit another movie.
+    public async Task<IActionResult> Edit([FromRoute] int id, [Bind("Name,GenreId")] Movie input)
+    {
+        await ValidateGenreAsync(input.GenreId);
+        if (!ModelState.IsValid)
+        {
+            input.Id = id;
+            await LoadGenresAsync(input.GenreId);
+            return View(input);
+        }
+
+        // New request = new DbContext: reload the movie so that it is tracked.
+        var movie = await _db.Movies.FindAsync(id);
+        if (movie is null)
+            return NotFound();       // deleted in the meantime
+
+        // Copy only the fields of the form: the other columns keep their database values.
+        movie.Name = input.Name;
+        movie.GenreId = input.GenreId;
+
+        await _db.SaveChangesAsync(); // change tracker → UPDATE of the changed columns only
+        return RedirectToAction(nameof(Index));
+    }
+
+    // GET /Movie/Delete/1 : confirmation page
+    [HttpGet("Delete/{id:int}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var movie = await _db.Movies
+            .AsNoTracking()
+            .Include(m => m.Genre)
+            .FirstOrDefaultAsync(m => m.Id == id);
+
+        if (movie is null)
+            return NotFound();
+
+        return View(movie);
+    }
+
+    // POST /Movie/Delete/1 : actual deletion
+    // Named DeleteConfirmed because C# forbids two methods with the same signature Delete(int);
+    // ActionName keeps "Delete" as the action name for routing and the form tag helper.
+    [HttpPost("Delete/{id:int}")]
+    [ActionName("Delete")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteConfirmed([FromRoute] int id)   // same reason as Edit
+    {
+        var movie = await _db.Movies.FindAsync(id);
+        if (movie is not null)
+        {
+            _db.Movies.Remove(movie);
+            await _db.SaveChangesAsync();
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    // GET /Movie/released/2020/03  and  /Movie/released/2020  (TP1 questions 1-3)
     [HttpGet("released/{year:int:length(4)}/{month:int:range(1,12)?}")]
     public IActionResult ByRelease(int year, int? month)
     {
         return month is null
             ? Content($"Movies released in {year} (whole year)")
             : Content($"Movies released in {year}/{month:D2}");
+    }
+
+    // Fills the genre dropdown (asp-items="ViewBag.GenreId" in the views).
+    private async Task LoadGenresAsync(int? selectedId = null)
+    {
+        var genres = await _db.Genres.AsNoTracking().OrderBy(g => g.Name).ToListAsync();
+        ViewBag.GenreId = new SelectList(genres, nameof(Genre.Id), nameof(Genre.Name), selectedId);
+    }
+
+    // A forged POST could send a GenreId that does not exist: without this check,
+    // SaveChanges would fail on the foreign key with a 500 error.
+    private async Task ValidateGenreAsync(int genreId)
+    {
+        if (!await _db.Genres.AnyAsync(g => g.Id == genreId))
+            ModelState.AddModelError(nameof(Movie.GenreId), "Genre inconnu.");
     }
 }

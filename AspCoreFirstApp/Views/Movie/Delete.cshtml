@@ -1,0 +1,23 @@
+@model AspCoreFirstApp.Models.Movie
+
+@{
+    ViewData["Title"] = "Supprimer le film";
+}
+
+<h1>Supprimer le film</h1>
+
+<h3>Voulez-vous vraiment supprimer ce film ?</h3>
+<dl class="row">
+    <dt class="col-sm-2">ID</dt>
+    <dd class="col-sm-10">@Model.Id</dd>
+    <dt class="col-sm-2">Nom</dt>
+    <dd class="col-sm-10">@Model.Name</dd>
+    <dt class="col-sm-2">Genre</dt>
+    <dd class="col-sm-10">@Model.Genre?.Name</dd>
+</dl>
+
+@* asp-action="Delete" + method post → POST /Movie/Delete/{id} (DeleteConfirmed), with the anti-CSRF token *@
+<form asp-action="Delete" method="post">
+    <input type="submit" value="Supprimer" class="btn btn-danger" /> |
+    <a asp-action="Index">Retour à la liste</a>
+</form>

@@ -24,10 +24,12 @@ public class ApplicationDbContext : DbContext
             new Genre { Id = 3, Name = "Comédie" });
 
         // Same Ids as the TP1 in-memory movies, so /Customer/ByMovie/{id} stays consistent.
+        // Only the foreign key (GenreId) is set, never the navigation property (Genre).
+        // GenreId must point to a seeded genre (1-3): genres created through the form don't exist on a fresh database.
         modelBuilder.Entity<Movie>().HasData(
-            new Movie { Id = 1, Name = "Inception" },
-            new Movie { Id = 2, Name = "The Matrix" },
-            new Movie { Id = 3, Name = "Interstellar" },
-            new Movie { Id = 4, Name = "Blade Runner 2049" });
+            new Movie { Id = 1, Name = "Inception", GenreId = 1 },
+            new Movie { Id = 2, Name = "The Matrix", GenreId = 1 },
+            new Movie { Id = 3, Name = "Interstellar", GenreId = 2 },
+            new Movie { Id = 4, Name = "Blade Runner 2049", GenreId = 2 });
     }
 }

@@ -48,11 +48,15 @@
             <dd>@Model.Id</dd>
             <dt>Nom:</dt>
             <dd>@Model.Name</dd>
+            <dt>Genre:</dt>
+            <dd>@Model.Genre?.Name</dd>
         </dl>
     </div>
 </div>
 
 <div style="width: 60%; margin: 0 auto;">
     <a asp-action="Index">← Retour à la liste</a> |
+    <a asp-action="Edit" asp-route-id="@Model.Id">Modifier</a> |
+    <a asp-action="Delete" asp-route-id="@Model.Id">Supprimer</a> |
     <a asp-controller="Customer" asp-action="ByMovie" asp-route-id="@Model.Id">Voir les clients</a>
 </div>
