@@ -21,4 +21,12 @@
     <PackageReference Include="MongoDB.Driver" Version="3.14.2" />
   </ItemGroup>
 
+  <!-- Copies the seed file next to the DLL (OnModelCreating reads it from there).
+       "Content", not "None": the Web SDK already includes *.json files as Content. -->
+  <ItemGroup>
+    <Content Update="Data\Seed\genres.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
 </Project>
