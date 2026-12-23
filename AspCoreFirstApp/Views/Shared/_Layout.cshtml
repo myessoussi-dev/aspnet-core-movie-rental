@@ -35,6 +35,12 @@
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Movie" asp-action="Search">Rechercher</a>
                         </li>
+                        @if (User.Identity?.IsAuthenticated ?? false)
+                        {
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Rental" asp-action="MesLocations">Mes locations</a>
+                        </li>
+                        }
                         @* Hiding a link is only comfort: the real protection is [Authorize] on the controller *@
                         @if (User.IsInRole(AspCoreFirstApp.Models.Roles.Admin))
                         {

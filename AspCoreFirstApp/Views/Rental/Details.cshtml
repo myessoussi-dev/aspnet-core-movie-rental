@@ -1,0 +1,9 @@
+@model AspCoreFirstApp.ViewModels.RentalHistoryItemVm
+@{
+    ViewData["Title"] = "Détail de la location";
+}
+
+<h1>Location n° @Model.RentalId</h1>
+<p>Film : <strong>@Model.MovieName</strong></p>
+<p>Loué le : @Model.RentedAt.ToString("dd/MM/yyyy HH:mm") UTC</p>
+<a asp-action="MesLocations">Retour à mes locations</a>

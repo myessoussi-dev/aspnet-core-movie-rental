@@ -65,10 +65,9 @@
 
         @if (Model.Movie.IsAvailable)
         {
-            <form asp-action="Rent" asp-route-id="@Model.Movie.Id" class="mt-3">
-                <label for="customerId">Client</label>
-                <select id="customerId" name="customerId" class="form-control" asp-items="Model.Customers"></select>
-                <button type="submit" class="btn btn-primary btn-sm mt-2">Louer</button>
+            @* Anonymous visitors see the button too: [Authorize] sends them to the login page *@
+            <form asp-controller="Rental" asp-action="Louer" asp-route-movieId="@Model.Movie.Id" method="post" class="mt-3">
+                <button type="submit" class="btn btn-primary btn-sm">Louer</button>
             </form>
         }
     </div>

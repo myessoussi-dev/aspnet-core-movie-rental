@@ -16,8 +16,6 @@ namespace AspCoreFirstApp.Controllers;
 public class MovieController(
     IMovieService movies,
     IGenreService genres,
-    ICustomerService customers,
-    IRentalService rentals,
     IReviewService reviews,
     ILogger<MovieController> logger) : Controller
 {
@@ -87,22 +85,6 @@ public class MovieController(
         }
 
         TempData["Success"] = "Merci pour votre avis.";
-        return RedirectToAction(nameof(Details), new { id });
-    }
-
-    // POST /Movie/Rent/1
-    [HttpPost("Rent/{id:int}")]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Rent([FromRoute] int id, int customerId)
-    {
-        var result = await rentals.RentAsync(id, customerId);
-
-        // TempData survives one redirect (Spring: RedirectAttributes.addFlashAttribute).
-        if (result.Success)
-            TempData["Success"] = "Film loué.";
-        else
-            TempData["Error"] = result.Error;
-
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -204,12 +186,6 @@ public class MovieController(
     private async Task<MovieDetailsViewModel> BuildDetailsAsync(Movie movie, ReviewFormModel form)
     {
         var viewModel = new MovieDetailsViewModel { Movie = movie, NewReview = form };
-
-        // Customers of the "Louer" form, only displayed when the movie is available.
-        if (movie.IsAvailable)
-            viewModel.Customers = (await customers.GetAllAsync())
-                .Select(c => new SelectListItem { Text = c.Name, Value = c.Id.ToString() })
-                .ToList();
 
         // The reviews are secondary: if MongoDB fails, the movie is still displayed.
         try

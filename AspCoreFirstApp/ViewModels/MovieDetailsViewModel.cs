@@ -1,13 +1,11 @@
 using AspCoreFirstApp.Models;
-using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace AspCoreFirstApp.ViewModels;
 
-// Movie page: gathers data from the three databases.
+// Movie page: gathers data from SQL Server and MongoDB.
 public class MovieDetailsViewModel
 {
     public Movie Movie { get; set; } = new();                    // SQL Server, CinemaDb
-    public List<SelectListItem> Customers { get; set; } = new(); // SQL Server, RentalDb
     public List<Review> Reviews { get; set; } = new();           // MongoDB
     public double? AverageRating { get; set; }                   // MongoDB, null without reviews
 

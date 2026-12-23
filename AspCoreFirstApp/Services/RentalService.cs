@@ -75,6 +75,11 @@ public class RentalService(
     public Task<List<RentalHistoryItemVm>> GetRentalHistoryAsync(int customerId)
         => WithMovieNamesAsync(RentalsOf(customerId));
 
+    // Ownership check in the WHERE: without it, changing the id in the URL shows the rental
+    // of another customer (IDOR, question Q11).
+    public async Task<RentalHistoryItemVm?> GetRentalAsync(int rentalId, int customerId)
+        => (await WithMovieNamesAsync(RentalsOf(customerId).Where(r => r.Id == rentalId))).FirstOrDefault();
+
     // 9. The n last rentals of a customer
     public Task<List<RentalHistoryItemVm>> GetLastRentalsAsync(int customerId, int n)
         => WithMovieNamesAsync(RentalsOf(customerId).Take(n));
