@@ -6,7 +6,16 @@ using MongoDB.Driver;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+{
+    // Binding errors (text in a number field, empty value...) in French.
+    // Validation attributes ([Required]...) carry their own ErrorMessage.
+    var messages = options.ModelBindingMessageProvider;
+    messages.SetValueMustNotBeNullAccessor(_ => "Ce champ est obligatoire.");
+    messages.SetValueIsInvalidAccessor(value => $"La valeur « {value} » n'est pas valide.");
+    messages.SetAttemptedValueIsInvalidAccessor((value, _) => $"La valeur « {value} » n'est pas valide.");
+    messages.SetValueMustBeANumberAccessor(_ => "Ce champ doit être un nombre.");
+});
 
 // EF Core: registers ApplicationDbContext (Scoped = one instance per HTTP request).
 // The connection string comes from the configuration (user-secrets in development).
@@ -16,6 +25,9 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 // Second context, second database: rentals and customers.
 builder.Services.AddDbContext<RentalDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection2")));
+
+// Scoped, not Singleton: it uses the two DbContexts, which only live for one request.
+builder.Services.AddScoped<RentalService>();
 
 // MongoDB (reviews). Singleton: MongoClient is thread-safe and holds the connection pool,
 // so one instance is shared by the whole app (a DbContext, on the contrary, is Scoped).

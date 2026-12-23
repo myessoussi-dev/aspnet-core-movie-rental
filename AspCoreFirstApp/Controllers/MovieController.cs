@@ -1,5 +1,6 @@
 using AspCoreFirstApp.Data;
 using AspCoreFirstApp.Models;
+using AspCoreFirstApp.Services;
 using AspCoreFirstApp.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -13,9 +14,16 @@ namespace AspCoreFirstApp.Controllers;
 public class MovieController : Controller
 {
     private readonly ApplicationDbContext _db;
+    private readonly RentalDbContext _rentalDb;
+    private readonly RentalService _rentalService;
 
-    // The DI container injects the DbContext registered with AddDbContext in Program.cs.
-    public MovieController(ApplicationDbContext db) => _db = db;
+    // The DI container injects the services registered in Program.cs.
+    public MovieController(ApplicationDbContext db, RentalDbContext rentalDb, RentalService rentalService)
+    {
+        _db = db;
+        _rentalDb = rentalDb;
+        _rentalService = rentalService;
+    }
 
     private const int MaxPageSize = 50;
 
@@ -75,7 +83,30 @@ public class MovieController : Controller
         if (movie is null)
             return NotFound();
 
+        // Customers of the "Louer" form, only displayed when the movie is available.
+        if (movie.IsAvailable)
+            ViewBag.Customers = await _rentalDb.Customers
+                .OrderBy(c => c.Name)
+                .Select(c => new SelectListItem { Text = c.Name, Value = c.Id.ToString() })
+                .ToListAsync();
+
         return View(movie);
+    }
+
+    // POST /Movie/Rent/1
+    [HttpPost("Rent/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Rent([FromRoute] int id, int customerId)
+    {
+        var result = await _rentalService.RentAsync(id, customerId);
+
+        // TempData survives one redirect (Spring: RedirectAttributes.addFlashAttribute).
+        if (result.Success)
+            TempData["Success"] = "Film loué.";
+        else
+            TempData["Error"] = result.Error;
+
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     // GET /Movie/Create : empty form
@@ -139,7 +170,18 @@ public class MovieController : Controller
         movie.Name = input.Name;
         movie.GenreId = input.GenreId;
 
-        await _db.SaveChangesAsync(); // change tracker → UPDATE of the changed columns only
+        try
+        {
+            await _db.SaveChangesAsync(); // change tracker → UPDATE of the changed columns only
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Rented, edited or deleted between FindAsync and SaveChanges (see Movie.Version).
+            ModelState.AddModelError("", "Ce film vient d'être modifié par quelqu'un d'autre. Réessayez.");
+            input.Id = id;
+            await LoadGenresAsync(input.GenreId);
+            return View(input);
+        }
         return RedirectToAction(nameof(Index));
     }
 
@@ -170,7 +212,15 @@ public class MovieController : Controller
         if (movie is not null)
         {
             _db.Movies.Remove(movie);
-            await _db.SaveChangesAsync();
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // Changed in the meantime: show the confirmation page again with the current values.
+                return RedirectToAction(nameof(Delete), new { id });
+            }
         }
 
         return RedirectToAction(nameof(Index));
