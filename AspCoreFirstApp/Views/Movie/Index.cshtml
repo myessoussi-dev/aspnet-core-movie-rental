@@ -1,4 +1,4 @@
-@model IEnumerable<AspCoreFirstApp.Models.Movie>
+@model AspCoreFirstApp.ViewModels.MovieIndexViewModel
 
 @{
     ViewData["Title"] = "Liste des Films";
@@ -33,6 +33,13 @@
         border-radius: 6px;
         background: #fff;
     }
+    .pager {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 2rem;
+    }
     .page-title {
         width: 70%;
         margin: 2rem auto 0;
@@ -46,14 +53,21 @@
     <thead>
         <tr>
             <th>ID</th>
-            <th>Nom</th>
-            <th>Genre</th>
+            @* No asp-route-page: a new sort goes back to page 1 *@
+            <th>
+                <a asp-action="Index" asp-route-sortOrder="@Model.NextSort("name")"
+                   asp-route-pageSize="@Model.PageSize">Nom @Model.Arrow("name")</a>
+            </th>
+            <th>
+                <a asp-action="Index" asp-route-sortOrder="@Model.NextSort("genre")"
+                   asp-route-pageSize="@Model.PageSize">Genre @Model.Arrow("genre")</a>
+            </th>
             <th>Image</th>
             <th></th>
         </tr>
     </thead>
     <tbody>
-        @foreach (var movie in Model)
+        @foreach (var movie in Model.Movies)
         {
             <tr>
                 <td>@movie.Id</td>
@@ -72,3 +86,26 @@
         }
     </tbody>
 </table>
+
+@* The links keep the current sort and page size; on the first/last page they become plain text *@
+<nav class="pager" aria-label="Pagination">
+    @if (Model.HasPrevious)
+    {
+        <a asp-action="Index" asp-route-sortOrder="@Model.SortOrder"
+           asp-route-page="@(Model.Page - 1)" asp-route-pageSize="@Model.PageSize">« Précédent</a>
+    }
+    else
+    {
+        <span class="text-muted">« Précédent</span>
+    }
+    <span>Page @Model.Page / @Model.TotalPages</span>
+    @if (Model.HasNext)
+    {
+        <a asp-action="Index" asp-route-sortOrder="@Model.SortOrder"
+           asp-route-page="@(Model.Page + 1)" asp-route-pageSize="@Model.PageSize">Suivant »</a>
+    }
+    else
+    {
+        <span class="text-muted">Suivant »</span>
+    }
+</nav>

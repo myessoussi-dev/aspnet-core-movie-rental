@@ -1,5 +1,6 @@
 using AspCoreFirstApp.Data;
 using AspCoreFirstApp.Models;
+using AspCoreFirstApp.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -16,18 +17,50 @@ public class MovieController : Controller
     // The DI container injects the DbContext registered with AddDbContext in Program.cs.
     public MovieController(ApplicationDbContext db) => _db = db;
 
-    // GET /Movie  and  GET /Movie/Index
+    private const int MaxPageSize = 50;
+
+    // GET /Movie  and  GET /Movie/Index?sortOrder=name_desc&page=2&pageSize=5
     [HttpGet("")]
     [HttpGet("Index")]
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(string? sortOrder, int page = 1, int pageSize = 5)
     {
-        var movies = await _db.Movies
-            .AsNoTracking()          // read-only: EF does not track changes on these entities
-            .Include(m => m.Genre)   // JOIN Genres: fills movie.Genre (null otherwise)
-            .OrderBy(m => m.Id)
-            .ToListAsync();          // the SQL query is sent here
+        // Values come from the URL: never trust them (pageSize=1000000 would load the whole table).
+        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
 
-        return View(movies);
+        var totalCount = await _db.Movies.CountAsync();   // 1st SQL query: SELECT COUNT(*)
+        // Math.Max: an empty table still has one (empty) page.
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+        page = Math.Clamp(page, 1, totalPages);
+
+        // IQueryable = a query being built: nothing is sent to the database yet.
+        IQueryable<Movie> query = _db.Movies
+            .AsNoTracking()          // read-only: EF does not track changes on these entities
+            .Include(m => m.Genre);  // JOIN Genres: fills movie.Genre (null otherwise)
+
+        // Whitelist of sorts. ThenBy(Id): stable order between movies with the same name or genre,
+        // otherwise a movie could appear on two pages, or on none.
+        query = sortOrder switch
+        {
+            "name"       => query.OrderBy(m => m.Name).ThenBy(m => m.Id),
+            "name_desc"  => query.OrderByDescending(m => m.Name).ThenBy(m => m.Id),
+            "genre"      => query.OrderBy(m => m.Genre!.Name).ThenBy(m => m.Id),
+            "genre_desc" => query.OrderByDescending(m => m.Genre!.Name).ThenBy(m => m.Id),
+            _            => query.OrderBy(m => m.Id)   // default, and any unknown value
+        };
+
+        var movies = await query
+            .Skip((page - 1) * pageSize)   // OFFSET
+            .Take(pageSize)                // FETCH NEXT
+            .ToListAsync();                // 2nd SQL query, sent here
+
+        return View(new MovieIndexViewModel
+        {
+            Movies = movies,
+            SortOrder = sortOrder,
+            Page = page,
+            PageSize = pageSize,
+            TotalPages = totalPages
+        });
     }
 
     // GET /Movie/Details/1
