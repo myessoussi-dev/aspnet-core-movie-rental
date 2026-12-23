@@ -11,6 +11,10 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+// Second context, second database: rentals and customers.
+builder.Services.AddDbContext<RentalDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection2")));
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

@@ -10,4 +10,7 @@ public class Movie
 
     // Navigation property: the related Genre (null unless loaded, e.g. with Include).
     public Genre? Genre { get; set; }
+
+    // false while the movie is rented. "= true" only applies to objects created in C#, not to existing rows.
+    public bool IsAvailable { get; set; } = true;
 }

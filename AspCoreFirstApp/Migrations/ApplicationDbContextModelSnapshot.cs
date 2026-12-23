@@ -66,6 +66,9 @@ namespace AspCoreFirstApp.Migrations
                     b.Property<int>("GenreId")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsAvailable")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -81,24 +84,28 @@ namespace AspCoreFirstApp.Migrations
                         {
                             Id = 1,
                             GenreId = 1,
+                            IsAvailable = true,
                             Name = "Inception"
                         },
                         new
                         {
                             Id = 2,
                             GenreId = 1,
+                            IsAvailable = true,
                             Name = "The Matrix"
                         },
                         new
                         {
                             Id = 3,
                             GenreId = 2,
+                            IsAvailable = true,
                             Name = "Interstellar"
                         },
                         new
                         {
                             Id = 4,
                             GenreId = 2,
+                            IsAvailable = true,
                             Name = "Blade Runner 2049"
                         });
                 });
