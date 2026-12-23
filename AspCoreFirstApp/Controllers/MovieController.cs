@@ -186,7 +186,7 @@ public class MovieController : Controller
     }
 
     // Fills the genre dropdown (asp-items="ViewBag.GenreId" in the views).
-    private async Task LoadGenresAsync(int? selectedId = null)
+    private async Task LoadGenresAsync(Guid? selectedId = null)
     {
         var genres = await _db.Genres.AsNoTracking().OrderBy(g => g.Name).ToListAsync();
         ViewBag.GenreId = new SelectList(genres, nameof(Genre.Id), nameof(Genre.Name), selectedId);
@@ -194,7 +194,7 @@ public class MovieController : Controller
 
     // A forged POST could send a GenreId that does not exist: without this check,
     // SaveChanges would fail on the foreign key with a 500 error.
-    private async Task ValidateGenreAsync(int genreId)
+    private async Task ValidateGenreAsync(Guid genreId)
     {
         if (!await _db.Genres.AnyAsync(g => g.Id == genreId))
             ModelState.AddModelError(nameof(Movie.GenreId), "Genre inconnu.");
