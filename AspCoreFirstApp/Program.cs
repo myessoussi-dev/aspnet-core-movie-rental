@@ -1,5 +1,7 @@
 using AspCoreFirstApp.Data;
+using AspCoreFirstApp.Services;
 using Microsoft.EntityFrameworkCore;
+using MongoDB.Driver;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,6 +16,14 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 // Second context, second database: rentals and customers.
 builder.Services.AddDbContext<RentalDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection2")));
+
+// MongoDB (reviews). Singleton: MongoClient is thread-safe and holds the connection pool,
+// so one instance is shared by the whole app (a DbContext, on the contrary, is Scoped).
+builder.Services.AddSingleton<IMongoClient>(
+    new MongoClient(builder.Configuration.GetConnectionString("MongoDb")));
+builder.Services.AddSingleton(provider =>
+    provider.GetRequiredService<IMongoClient>().GetDatabase("CinemaReviews"));
+builder.Services.AddSingleton<ReviewService>();
 
 var app = builder.Build();
 
