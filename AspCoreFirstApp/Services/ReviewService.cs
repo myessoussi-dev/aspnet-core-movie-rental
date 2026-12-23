@@ -1,40 +1,31 @@
 using AspCoreFirstApp.Models;
-using MongoDB.Driver;
+using AspCoreFirstApp.Repositories;
+using AspCoreFirstApp.ViewModels;
 
 namespace AspCoreFirstApp.Services;
 
-// Access to the reviews. No DbContext here: the MongoDB driver is used directly.
-public class ReviewService
+public interface IReviewService
 {
-    private readonly IMongoCollection<Review> _reviews;
+    Task<List<Review>> GetByMovieAsync(int movieId);
+    Task<double?> GetAverageRatingAsync(int movieId);
+    Task AddAsync(int movieId, ReviewFormModel form);
+}
 
-    // The collection does not have to exist: MongoDB creates it on the first insert.
-    public ReviewService(IMongoDatabase database)
-        => _reviews = database.GetCollection<Review>("reviews");
+public class ReviewService(IReviewRepository reviews) : IReviewService
+{
+    public Task<List<Review>> GetByMovieAsync(int movieId) => reviews.GetByMovieAsync(movieId);
 
-    // Called at startup. No migration tool: the code creates the index (no effect if it already exists).
-    public Task EnsureIndexesAsync()
-        => _reviews.Indexes.CreateOneAsync(
-            new CreateIndexModel<Review>(Builders<Review>.IndexKeys.Ascending(r => r.MovieId)));
+    public Task<double?> GetAverageRatingAsync(int movieId) => reviews.GetAverageRatingAsync(movieId);
 
-    // Find only describes the query (like IQueryable); ToListAsync sends it.
-    // An ObjectId starts with its creation date: sorting by Id descending = newest first.
-    public Task<List<Review>> GetByMovieAsync(int movieId)
-        => _reviews.Find(r => r.MovieId == movieId)
-            .SortByDescending(r => r.Id)
-            .ToListAsync();
-
-    // Computed by MongoDB, only the result is sent back:
-    // SELECT AVG(rating) FROM reviews WHERE movieId = @movieId GROUP BY movieId
-    public async Task<double?> GetAverageRatingAsync(int movieId)
+    public Task AddAsync(int movieId, ReviewFormModel form) => reviews.AddAsync(new Review
     {
-        var result = await _reviews.Aggregate()
-            .Match(r => r.MovieId == movieId)
-            .Group(r => r.MovieId, g => new { Average = g.Average(r => r.Rating) })
-            .FirstOrDefaultAsync();
-        return result?.Average;   // null: no review for this movie
-    }
-
-    // Written immediately: no SaveChanges with the driver.
-    public Task AddAsync(Review review) => _reviews.InsertOneAsync(review);
+        MovieId = movieId,
+        Rating = form.Rating!.Value,   // not null: checked by [Required]
+        Comment = string.IsNullOrWhiteSpace(form.Comment) ? null : form.Comment.Trim(),
+        // "long, émouvant" → ["long", "émouvant"]
+        Tags = (form.Tags ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct()
+            .ToList()
+    });
 }

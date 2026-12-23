@@ -1,0 +1,26 @@
+@model AspCoreFirstApp.ViewModels.MovieSearchViewModel
+@{
+    ViewData["Title"] = "Rechercher un film";
+}
+
+<h1>Rechercher un film</h1>
+
+@* GET: the filters are in the URL, no anti-forgery token needed for a read *@
+<form asp-action="Search" method="get" class="row g-2 mb-3">
+    <div class="col-md-4">
+        <input asp-for="Keyword" class="form-control" placeholder="Mot du titre" />
+    </div>
+    <div class="col-md-3">
+        <select asp-for="GenreId" asp-items="Model.Genres" class="form-control">
+            <option value="">Tous les genres</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label><input asp-for="OnlyAvailable" /> Disponibles seulement</label>
+    </div>
+    <div class="col-md-2">
+        <button type="submit" class="btn btn-primary">Rechercher</button>
+    </div>
+</form>
+
+<partial name="~/Views/Linq/_MovieList.cshtml" model="Model.Results" />

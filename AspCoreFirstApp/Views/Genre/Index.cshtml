@@ -1,35 +1,33 @@
-@model IEnumerable<AspCoreFirstApp.Models.Genre>
-
+@model List<AspCoreFirstApp.Models.Genre>
 @{
     ViewData["Title"] = "Genres";
 }
 
 <h1>Genres</h1>
 
-<p>
-    <a asp-action="Create">Create New</a>
-</p>
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+<p><a asp-action="Create" class="btn btn-primary btn-sm">Nouveau genre</a></p>
 <table class="table">
     <thead>
         <tr>
-            <th>
-                @Html.DisplayNameFor(model => model.Id)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.Name)
-            </th>
+            <th>Nom</th>
+            <th></th>
         </tr>
     </thead>
     <tbody>
-@foreach (var item in Model) {
-        <tr>
-            <td>
-                @Html.DisplayFor(modelItem => item.Id)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.Name)
-            </td>
-        </tr>
-}
+        @foreach (var genre in Model)
+        {
+            <tr>
+                <td>@genre.Name</td>
+                <td>
+                    <a asp-action="Edit" asp-route-id="@genre.Id">Modifier</a> |
+                    <a asp-action="Delete" asp-route-id="@genre.Id">Supprimer</a>
+                </td>
+            </tr>
+        }
     </tbody>
 </table>

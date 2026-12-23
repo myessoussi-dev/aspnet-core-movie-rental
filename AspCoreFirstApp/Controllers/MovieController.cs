@@ -1,94 +1,56 @@
-using AspCoreFirstApp.Data;
 using AspCoreFirstApp.Models;
 using AspCoreFirstApp.Services;
 using AspCoreFirstApp.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.EntityFrameworkCore;
 
 namespace AspCoreFirstApp.Controllers;
 
 // Attribute routing (TP1 question 4): every URL is declared on the controller itself.
-// Prefix shared by all actions of this controller.
+// The controller only talks to services: no DbContext, no repository (TP4).
 [Route("Movie")]
-public class MovieController : Controller
+public class MovieController(
+    IMovieService movies,
+    IGenreService genres,
+    ICustomerService customers,
+    IRentalService rentals,
+    IReviewService reviews,
+    ILogger<MovieController> logger) : Controller
 {
-    private readonly ApplicationDbContext _db;
-    private readonly RentalDbContext _rentalDb;
-    private readonly RentalService _rentalService;
-    private readonly ReviewService _reviews;
-    private readonly ILogger<MovieController> _logger;
-
-    // The DI container injects the services registered in Program.cs.
-    public MovieController(ApplicationDbContext db, RentalDbContext rentalDb, RentalService rentalService,
-        ReviewService reviews, ILogger<MovieController> logger)
-    {
-        _db = db;
-        _rentalDb = rentalDb;
-        _rentalService = rentalService;
-        _reviews = reviews;
-        _logger = logger;
-    }
-
-    private const int MaxPageSize = 50;
-
     // GET /Movie  and  GET /Movie/Index?sortOrder=name_desc&page=2&pageSize=5
     [HttpGet("")]
     [HttpGet("Index")]
     public async Task<IActionResult> Index(string? sortOrder, int page = 1, int pageSize = 5)
     {
-        // Values come from the URL: never trust them (pageSize=1000000 would load the whole table).
-        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
-
-        var totalCount = await _db.Movies.CountAsync();   // 1st SQL query: SELECT COUNT(*)
-        // Math.Max: an empty table still has one (empty) page.
-        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
-        page = Math.Clamp(page, 1, totalPages);
-
-        // IQueryable = a query being built: nothing is sent to the database yet.
-        IQueryable<Movie> query = _db.Movies
-            .AsNoTracking()          // read-only: EF does not track changes on these entities
-            .Include(m => m.Genre);  // JOIN Genres: fills movie.Genre (null otherwise)
-
-        // Whitelist of sorts. ThenBy(Id): stable order between movies with the same name or genre,
-        // otherwise a movie could appear on two pages, or on none.
-        query = sortOrder switch
-        {
-            "name"       => query.OrderBy(m => m.Name).ThenBy(m => m.Id),
-            "name_desc"  => query.OrderByDescending(m => m.Name).ThenBy(m => m.Id),
-            "genre"      => query.OrderBy(m => m.Genre!.Name).ThenBy(m => m.Id),
-            "genre_desc" => query.OrderByDescending(m => m.Genre!.Name).ThenBy(m => m.Id),
-            _            => query.OrderBy(m => m.Id)   // default, and any unknown value
-        };
-
-        var movies = await query
-            .Skip((page - 1) * pageSize)   // OFFSET
-            .Take(pageSize)                // FETCH NEXT
-            .ToListAsync();                // 2nd SQL query, sent here
-
+        var result = await movies.GetPageAsync(sortOrder, page, pageSize);
         return View(new MovieIndexViewModel
         {
-            Movies = movies,
+            Movies = result.Items,
             SortOrder = sortOrder,
-            Page = page,
-            PageSize = pageSize,
-            TotalPages = totalPages
+            Page = result.Page,
+            PageSize = result.PageSize,
+            TotalPages = result.TotalPages
         });
     }
+
+    // GET /Movie/Search?keyword=inter&genreId=...&onlyAvailable=true : every filter is optional
+    [HttpGet("Search")]
+    public async Task<IActionResult> Search(string? keyword, Guid? genreId, bool onlyAvailable = false)
+        => View(new MovieSearchViewModel
+        {
+            Keyword = keyword,
+            GenreId = genreId,
+            OnlyAvailable = onlyAvailable,
+            Genres = new SelectList(await genres.GetAllAsync(), nameof(Genre.Id), nameof(Genre.Name), genreId),
+            Results = await movies.SearchAsync(keyword, genreId, onlyAvailable)
+        });
 
     // GET /Movie/Details/1
     [HttpGet("Details/{id:int}")]
     public async Task<IActionResult> Details(int id)
     {
-        var movie = await _db.Movies
-            .AsNoTracking()
-            .Include(m => m.Genre)
-            .FirstOrDefaultAsync(m => m.Id == id);
-
-        if (movie is null)
-            return NotFound();
-
-        return View(await BuildDetailsAsync(movie, new ReviewFormModel()));
+        var movie = await movies.GetWithGenreAsync(id);
+        return movie is null ? NotFound() : View(await BuildDetailsAsync(movie, new ReviewFormModel()));
     }
 
     // POST /Movie/AddReview/1
@@ -98,10 +60,7 @@ public class MovieController : Controller
     public async Task<IActionResult> AddReview([FromRoute] int id, [Bind(Prefix = "NewReview")] ReviewFormModel form)
     {
         // MongoDB would accept a review on an unknown movie: SQL Server is checked first.
-        var movie = await _db.Movies
-            .AsNoTracking()
-            .Include(m => m.Genre)
-            .FirstOrDefaultAsync(m => m.Id == id);
+        var movie = await movies.GetWithGenreAsync(id);
         if (movie is null)
             return NotFound();
 
@@ -111,20 +70,11 @@ public class MovieController : Controller
 
         try
         {
-            await _reviews.AddAsync(new Review
-            {
-                MovieId = id,
-                Rating = form.Rating!.Value,   // not null: checked by [Required]
-                Comment = string.IsNullOrWhiteSpace(form.Comment) ? null : form.Comment.Trim(),
-                Tags = (form.Tags ?? "")
-                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .Distinct()
-                    .ToList()
-            });
+            await reviews.AddAsync(id, form);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Review of movie {MovieId} could not be saved", id);
+            logger.LogError(ex, "Review of movie {MovieId} could not be saved", id);
             ModelState.AddModelError("", "L'avis n'a pas pu être enregistré. Réessayez plus tard.");
             return View(nameof(Details), await BuildDetailsAsync(movie, form));
         }
@@ -138,7 +88,7 @@ public class MovieController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Rent([FromRoute] int id, int customerId)
     {
-        var result = await _rentalService.RentAsync(id, customerId);
+        var result = await rentals.RentAsync(id, customerId);
 
         // TempData survives one redirect (Spring: RedirectAttributes.addFlashAttribute).
         if (result.Success)
@@ -160,7 +110,7 @@ public class MovieController : Controller
     // POST /Movie/Create
     [HttpPost("Create")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind("Name,GenreId")] Movie movie)   // Id is never bound
+    public async Task<IActionResult> Create([Bind("Name,GenreId")] Movie movie)   // Id and IsAvailable are never bound
     {
         await ValidateGenreAsync(movie.GenreId);
         if (!ModelState.IsValid)
@@ -169,8 +119,7 @@ public class MovieController : Controller
             return View(movie);
         }
 
-        _db.Movies.Add(movie);
-        await _db.SaveChangesAsync();
+        await movies.CreateAsync(movie.Name, movie.GenreId);
         return RedirectToAction(nameof(Index));
     }
 
@@ -178,7 +127,7 @@ public class MovieController : Controller
     [HttpGet("Edit/{id:int}")]
     public async Task<IActionResult> Edit(int id)
     {
-        var movie = await _db.Movies.FindAsync(id);
+        var movie = await movies.GetWithGenreAsync(id);
         if (movie is null)
             return NotFound();
 
@@ -194,50 +143,25 @@ public class MovieController : Controller
     public async Task<IActionResult> Edit([FromRoute] int id, [Bind("Name,GenreId")] Movie input)
     {
         await ValidateGenreAsync(input.GenreId);
-        if (!ModelState.IsValid)
+        if (ModelState.IsValid)
         {
-            input.Id = id;
-            await LoadGenresAsync(input.GenreId);
-            return View(input);
+            var result = await movies.UpdateAsync(id, input.Name, input.GenreId);
+            if (result.Success)
+                return RedirectToAction(nameof(Index));
+            ModelState.AddModelError("", result.Error!);
         }
 
-        // New request = new DbContext: reload the movie so that it is tracked.
-        var movie = await _db.Movies.FindAsync(id);
-        if (movie is null)
-            return NotFound();       // deleted in the meantime
-
-        // Copy only the fields of the form: the other columns keep their database values.
-        movie.Name = input.Name;
-        movie.GenreId = input.GenreId;
-
-        try
-        {
-            await _db.SaveChangesAsync(); // change tracker → UPDATE of the changed columns only
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            // Rented, edited or deleted between FindAsync and SaveChanges (see Movie.Version).
-            ModelState.AddModelError("", "Ce film vient d'être modifié par quelqu'un d'autre. Réessayez.");
-            input.Id = id;
-            await LoadGenresAsync(input.GenreId);
-            return View(input);
-        }
-        return RedirectToAction(nameof(Index));
+        input.Id = id;
+        await LoadGenresAsync(input.GenreId);
+        return View(input);
     }
 
     // GET /Movie/Delete/1 : confirmation page
     [HttpGet("Delete/{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var movie = await _db.Movies
-            .AsNoTracking()
-            .Include(m => m.Genre)
-            .FirstOrDefaultAsync(m => m.Id == id);
-
-        if (movie is null)
-            return NotFound();
-
-        return View(movie);
+        var movie = await movies.GetWithGenreAsync(id);
+        return movie is null ? NotFound() : View(movie);
     }
 
     // POST /Movie/Delete/1 : actual deletion
@@ -248,22 +172,9 @@ public class MovieController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteConfirmed([FromRoute] int id)   // same reason as Edit
     {
-        var movie = await _db.Movies.FindAsync(id);
-        if (movie is not null)
-        {
-            _db.Movies.Remove(movie);
-            try
-            {
-                await _db.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                // Changed in the meantime: show the confirmation page again with the current values.
-                return RedirectToAction(nameof(Delete), new { id });
-            }
-        }
-
-        return RedirectToAction(nameof(Index));
+        var result = await movies.DeleteAsync(id);
+        // Conflict: show the confirmation page again with the current values.
+        return result.Success ? RedirectToAction(nameof(Index)) : RedirectToAction(nameof(Delete), new { id });
     }
 
     // GET /Movie/released/2020/03  and  /Movie/released/2020  (TP1 questions 1-3)
@@ -282,20 +193,19 @@ public class MovieController : Controller
 
         // Customers of the "Louer" form, only displayed when the movie is available.
         if (movie.IsAvailable)
-            viewModel.Customers = await _rentalDb.Customers
-                .OrderBy(c => c.Name)
+            viewModel.Customers = (await customers.GetAllAsync())
                 .Select(c => new SelectListItem { Text = c.Name, Value = c.Id.ToString() })
-                .ToListAsync();
+                .ToList();
 
         // The reviews are secondary: if MongoDB fails, the movie is still displayed.
         try
         {
-            viewModel.Reviews = await _reviews.GetByMovieAsync(movie.Id);
-            viewModel.AverageRating = await _reviews.GetAverageRatingAsync(movie.Id);
+            viewModel.Reviews = await reviews.GetByMovieAsync(movie.Id);
+            viewModel.AverageRating = await reviews.GetAverageRatingAsync(movie.Id);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Reviews of movie {MovieId} could not be read", movie.Id);
+            logger.LogError(ex, "Reviews of movie {MovieId} could not be read", movie.Id);
             viewModel.ReviewsAvailable = false;
         }
 
@@ -304,16 +214,14 @@ public class MovieController : Controller
 
     // Fills the genre dropdown (asp-items="ViewBag.GenreId" in the views).
     private async Task LoadGenresAsync(Guid? selectedId = null)
-    {
-        var genres = await _db.Genres.AsNoTracking().OrderBy(g => g.Name).ToListAsync();
-        ViewBag.GenreId = new SelectList(genres, nameof(Genre.Id), nameof(Genre.Name), selectedId);
-    }
+        => ViewBag.GenreId = new SelectList(
+            await genres.GetAllAsync(), nameof(Genre.Id), nameof(Genre.Name), selectedId);
 
     // A forged POST could send a GenreId that does not exist: without this check,
     // SaveChanges would fail on the foreign key with a 500 error.
     private async Task ValidateGenreAsync(Guid genreId)
     {
-        if (!await _db.Genres.AnyAsync(g => g.Id == genreId))
+        if (!await genres.ExistsAsync(genreId))
             ModelState.AddModelError(nameof(Movie.GenreId), "Genre inconnu.");
     }
 }

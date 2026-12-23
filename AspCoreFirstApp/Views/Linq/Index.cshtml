@@ -1,0 +1,47 @@
+@model AspCoreFirstApp.ViewModels.LinqDemoViewModel
+@{
+    ViewData["Title"] = "Requêtes LINQ";
+}
+
+<h1>Requêtes LINQ</h1>
+<p>Genre : <strong>@Model.GenreName</strong> — client : <strong>@Model.CustomerName</strong></p>
+
+<h5>1. Films du genre choisi (par nom)</h5>
+<partial name="_MovieList" model="Model.ByGenreName" />
+<h5>2. Tous les films, par nom puis par genre</h5>
+<partial name="_MovieList" model="Model.AllOrdered" />
+<h5>3. Films par GenreId</h5>
+<partial name="_MovieList" model="Model.ByGenreId" />
+<h5>4. Films disponibles du genre, triés et paginés (page @Model.AvailableByGenre.Page / @Model.AvailableByGenre.TotalPages)</h5>
+<partial name="_MovieList" model="Model.AvailableByGenre.Items" />
+<h5>5. Projection MovieListItemVm</h5>
+<partial name="_MovieList" model="Model.MovieList" />
+<h5>6. Nombre de films par genre</h5>
+<ul>
+    @foreach (var item in Model.CountByGenre)
+    {
+        <li>@item.GenreName : @item.MovieCount</li>
+    }
+</ul>
+<h5>7. Recherche (disponibles seulement)</h5>
+<partial name="_MovieList" model="Model.Search" />
+<h5>8. Le genre peut-il être supprimé ?</h5>
+<p>@(Model.CanDeleteGenre ? "Oui" : "Non, il contient des films")</p>
+<h5>9. Les 3 dernières locations du client</h5>
+<ul>
+    @foreach (var rental in Model.LastRentals)
+    {
+        <li>@rental.MovieName, le @rental.RentedAt.ToString("dd/MM/yyyy HH:mm") UTC</li>
+    }
+</ul>
+<h5>10. Films les plus loués</h5>
+<ul>
+    @foreach (var item in Model.MostRented)
+    {
+        <li>@item.MovieName : @item.RentalCount</li>
+    }
+</ul>
+<h5>11. Films jamais loués</h5>
+<partial name="_MovieList" model="Model.NeverRented" />
+<h5>12. Nombre moyen de locations par client</h5>
+<p>@Model.AverageRentals.ToString("0.00")</p>
