@@ -10,10 +10,11 @@ pre{background:#f4f5f7;border-left:3px solid #2e74b5;padding:7px 9px;font:8.4pt/
 code{font:9pt Consolas,monospace;background:#f1f2f4;padding:0 3px}pre code{background:none;padding:0}
 table{border-collapse:collapse;width:100%;margin:6px 0;font-size:9.4pt}th,td{border:1px solid #c9ced6;padding:4px 7px;text-align:left;vertical-align:top}th{background:#eaf0f8}tr{break-inside:avoid}
 .shot{break-inside:avoid;margin:12px 0}.shot div{height:88mm;overflow:hidden;border:1px solid #bbb}.shot img{width:100%;display:block}.shot.s div{height:58mm}
-.shot p{margin:0 0 4px}.meta{color:#555}
+.shot p{margin:0 0 4px}.meta{color:#555}.author{font-size:16pt;font-weight:700;color:#1f3864;background:#eaf0f8;border-left:5px solid #2e74b5;padding:7px 12px;margin:10px 0}
 </style></head><body>
 <h1>TP4 – Architecture en couches, Repository générique et Identity</h1>
-<p class="meta">Youssef Essoussi — projet <code>AspCoreFirstApp</code> (.NET 10, EF Core 10, SQL Server 2022, MongoDB 8)<br>Dépôt Git : <!--GIT--><a href="https://github.com/myessoussi-dev/aspnet-core-movie-rental">https://github.com/myessoussi-dev/aspnet-core-movie-rental</a><!--/GIT--><br>Branches : <code>tp1-tp2-tp3</code> (fin du TP3) et <code>tp4-identity</code> (projet complet). Un tag par TP : <code>tp1</code> à <code>tp4</code>.</p>
+<p class="author">Mohamed Youssef Essoussi</p>
+<p class="meta">Projet <code>AspCoreFirstApp</code> (.NET 10, EF Core 10, SQL Server 2022, MongoDB 8)<br>Dépôt Git : <!--GIT--><a href="https://github.com/myessoussi-dev/aspnet-core-movie-rental">https://github.com/myessoussi-dev/aspnet-core-movie-rental</a><!--/GIT--><br>Branches : <code>tp1-tp2-tp3</code> (fin du TP3) et <code>tp4-identity</code> (projet complet). Un tag par TP : <code>tp1</code> à <code>tp4</code>.</p>
 
 <h2>I. Services et repositories</h2>
 <p>Dépendances : <b>Controller → Service → Repository → DbContext</b>. Aucun contrôleur ne référence un <code>DbContext</code>. Le contexte du catalogue garde son nom des TP2 et TP3, <code>ApplicationDbContext</code>, qui joue le rôle du <code>CatalogDbContext</code> de l'énoncé.</p>
