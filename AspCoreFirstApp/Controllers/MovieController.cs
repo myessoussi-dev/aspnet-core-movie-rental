@@ -16,13 +16,18 @@ public class MovieController : Controller
     private readonly ApplicationDbContext _db;
     private readonly RentalDbContext _rentalDb;
     private readonly RentalService _rentalService;
+    private readonly ReviewService _reviews;
+    private readonly ILogger<MovieController> _logger;
 
     // The DI container injects the services registered in Program.cs.
-    public MovieController(ApplicationDbContext db, RentalDbContext rentalDb, RentalService rentalService)
+    public MovieController(ApplicationDbContext db, RentalDbContext rentalDb, RentalService rentalService,
+        ReviewService reviews, ILogger<MovieController> logger)
     {
         _db = db;
         _rentalDb = rentalDb;
         _rentalService = rentalService;
+        _reviews = reviews;
+        _logger = logger;
     }
 
     private const int MaxPageSize = 50;
@@ -83,14 +88,49 @@ public class MovieController : Controller
         if (movie is null)
             return NotFound();
 
-        // Customers of the "Louer" form, only displayed when the movie is available.
-        if (movie.IsAvailable)
-            ViewBag.Customers = await _rentalDb.Customers
-                .OrderBy(c => c.Name)
-                .Select(c => new SelectListItem { Text = c.Name, Value = c.Id.ToString() })
-                .ToListAsync();
+        return View(await BuildDetailsAsync(movie, new ReviewFormModel()));
+    }
 
-        return View(movie);
+    // POST /Movie/AddReview/1
+    // Prefix: the fields of the form are named "NewReview.Rating", "NewReview.Comment"...
+    [HttpPost("AddReview/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddReview([FromRoute] int id, [Bind(Prefix = "NewReview")] ReviewFormModel form)
+    {
+        // MongoDB would accept a review on an unknown movie: SQL Server is checked first.
+        var movie = await _db.Movies
+            .AsNoTracking()
+            .Include(m => m.Genre)
+            .FirstOrDefaultAsync(m => m.Id == id);
+        if (movie is null)
+            return NotFound();
+
+        // Invalid: same page again, with the messages and the typed values.
+        if (!ModelState.IsValid)
+            return View(nameof(Details), await BuildDetailsAsync(movie, form));
+
+        try
+        {
+            await _reviews.AddAsync(new Review
+            {
+                MovieId = id,
+                Rating = form.Rating!.Value,   // not null: checked by [Required]
+                Comment = string.IsNullOrWhiteSpace(form.Comment) ? null : form.Comment.Trim(),
+                Tags = (form.Tags ?? "")
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Distinct()
+                    .ToList()
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Review of movie {MovieId} could not be saved", id);
+            ModelState.AddModelError("", "L'avis n'a pas pu être enregistré. Réessayez plus tard.");
+            return View(nameof(Details), await BuildDetailsAsync(movie, form));
+        }
+
+        TempData["Success"] = "Merci pour votre avis.";
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     // POST /Movie/Rent/1
@@ -233,6 +273,33 @@ public class MovieController : Controller
         return month is null
             ? Content($"Movies released in {year} (whole year)")
             : Content($"Movies released in {year}/{month:D2}");
+    }
+
+    // Gathers the data of the movie page, for Details and for AddReview when the form is invalid.
+    private async Task<MovieDetailsViewModel> BuildDetailsAsync(Movie movie, ReviewFormModel form)
+    {
+        var viewModel = new MovieDetailsViewModel { Movie = movie, NewReview = form };
+
+        // Customers of the "Louer" form, only displayed when the movie is available.
+        if (movie.IsAvailable)
+            viewModel.Customers = await _rentalDb.Customers
+                .OrderBy(c => c.Name)
+                .Select(c => new SelectListItem { Text = c.Name, Value = c.Id.ToString() })
+                .ToListAsync();
+
+        // The reviews are secondary: if MongoDB fails, the movie is still displayed.
+        try
+        {
+            viewModel.Reviews = await _reviews.GetByMovieAsync(movie.Id);
+            viewModel.AverageRating = await _reviews.GetAverageRatingAsync(movie.Id);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Reviews of movie {MovieId} could not be read", movie.Id);
+            viewModel.ReviewsAvailable = false;
+        }
+
+        return viewModel;
     }
 
     // Fills the genre dropdown (asp-items="ViewBag.GenreId" in the views).

@@ -39,6 +39,16 @@ builder.Services.AddSingleton<ReviewService>();
 
 var app = builder.Build();
 
+// Index on reviews.movieId. The application must start even if MongoDB is down.
+try
+{
+    await app.Services.GetRequiredService<ReviewService>().EnsureIndexesAsync();
+}
+catch (Exception ex)
+{
+    app.Logger.LogWarning(ex, "MongoDB is not available: the review index was not created");
+}
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {

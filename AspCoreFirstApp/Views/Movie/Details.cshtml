@@ -1,4 +1,4 @@
-@model AspCoreFirstApp.Models.Movie
+@model AspCoreFirstApp.ViewModels.MovieDetailsViewModel
 
 @{
     ViewData["Title"] = "Détails du Film";
@@ -48,35 +48,94 @@
 <div class="details">
     <div>
         <h2>Détails du Film</h2>
-        <div class="poster">@Model.Name</div>
+        <div class="poster">@Model.Movie.Name</div>
     </div>
 
     <div class="info-card">
         <dl>
             <dt>ID:</dt>
-            <dd>@Model.Id</dd>
+            <dd>@Model.Movie.Id</dd>
             <dt>Nom:</dt>
-            <dd>@Model.Name</dd>
+            <dd>@Model.Movie.Name</dd>
             <dt>Genre:</dt>
-            <dd>@Model.Genre?.Name</dd>
+            <dd>@Model.Movie.Genre?.Name</dd>
             <dt>Statut:</dt>
-            <dd>@(Model.IsAvailable ? "Disponible" : "Loué")</dd>
+            <dd>@(Model.Movie.IsAvailable ? "Disponible" : "Loué")</dd>
         </dl>
 
-        @if (Model.IsAvailable)
+        @if (Model.Movie.IsAvailable)
         {
-            <form asp-action="Rent" asp-route-id="@Model.Id" class="mt-3">
+            <form asp-action="Rent" asp-route-id="@Model.Movie.Id" class="mt-3">
                 <label for="customerId">Client</label>
-                <select id="customerId" name="customerId" class="form-control" asp-items="ViewBag.Customers"></select>
+                <select id="customerId" name="customerId" class="form-control" asp-items="Model.Customers"></select>
                 <button type="submit" class="btn btn-primary btn-sm mt-2">Louer</button>
             </form>
         }
     </div>
 </div>
 
+<section style="width: 60%; margin: 0 auto 2rem;">
+    <h3>Avis</h3>
+
+    @if (!Model.ReviewsAvailable)
+    {
+        <p class="text-muted">Les avis sont momentanément indisponibles.</p>
+    }
+    else if (Model.Reviews.Count == 0)
+    {
+        <p>Aucun avis pour ce film.</p>
+    }
+    else
+    {
+        <p>Note moyenne : <strong>@Model.AverageRating?.ToString("0.0") / 5</strong> (@Model.Reviews.Count avis)</p>
+        <ul>
+            @foreach (var review in Model.Reviews)
+            {
+                <li>
+                    <strong>@review.Rating / 5</strong> @review.Comment
+                    @foreach (var tag in review.Tags)
+                    {
+                        <span class="badge bg-secondary">@tag</span>
+                    }
+                    @* Free fields of the document: spoiler, language... *@
+                    @foreach (var field in review.Extra)
+                    {
+                        <small class="text-muted">@field.Key : @field.Value</small>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    <h4>Donner un avis</h4>
+    <form asp-action="AddReview" asp-route-id="@Model.Movie.Id">
+        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        <div class="form-group">
+            <label asp-for="NewReview.Rating">Note (1 à 5)</label>
+            <input asp-for="NewReview.Rating" min="1" max="5" class="form-control" />
+            <span asp-validation-for="NewReview.Rating" class="text-danger"></span>
+        </div>
+        <div class="form-group">
+            <label asp-for="NewReview.Comment">Commentaire</label>
+            <textarea asp-for="NewReview.Comment" class="form-control"></textarea>
+            <span asp-validation-for="NewReview.Comment" class="text-danger"></span>
+        </div>
+        <div class="form-group">
+            <label asp-for="NewReview.Tags">Étiquettes, séparées par des virgules</label>
+            <input asp-for="NewReview.Tags" class="form-control" />
+            <span asp-validation-for="NewReview.Tags" class="text-danger"></span>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm mt-2">Envoyer</button>
+    </form>
+</section>
+
 <div style="width: 60%; margin: 0 auto;">
     <a asp-action="Index">← Retour à la liste</a> |
-    <a asp-action="Edit" asp-route-id="@Model.Id">Modifier</a> |
-    <a asp-action="Delete" asp-route-id="@Model.Id">Supprimer</a> |
-    <a asp-controller="Customer" asp-action="ByMovie" asp-route-id="@Model.Id">Voir les clients</a>
+    <a asp-action="Edit" asp-route-id="@Model.Movie.Id">Modifier</a> |
+    <a asp-action="Delete" asp-route-id="@Model.Movie.Id">Supprimer</a> |
+    <a asp-controller="Customer" asp-action="ByMovie" asp-route-id="@Model.Movie.Id">Voir les clients</a>
 </div>
+
+@section Scripts {
+    @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
+}
