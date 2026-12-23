@@ -1,0 +1,31 @@
+@model List<AspCoreFirstApp.ViewModels.CustomerListItemViewModel>
+
+@{
+    ViewData["Title"] = "Clients";
+}
+
+<h1>Clients</h1>
+
+<p><a asp-action="Create" class="btn btn-primary btn-sm">Nouveau client</a></p>
+
+<table class="table">
+    <thead>
+        <tr>
+            <th>Nom</th>
+            <th>Email</th>
+            <th>Abonnement</th>
+            <th>Remise</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var customer in Model)
+        {
+            <tr>
+                <td>@customer.Name</td>
+                <td>@(customer.Email ?? "—")</td>
+                <td>@customer.MembershipName</td>
+                <td>@customer.DiscountPercent %</td>
+            </tr>
+        }
+    </tbody>
+</table>
