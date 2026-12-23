@@ -1,12 +1,15 @@
 using AspCoreFirstApp.Models;
 using AspCoreFirstApp.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AspCoreFirstApp.Controllers;
 
+[Authorize(Roles = Roles.Admin)]
 public class GenreController(IGenreService genres) : Controller
 {
-    // GET /Genre
+    // GET /Genre : the list is public
+    [AllowAnonymous]
     public async Task<IActionResult> Index() => View(await genres.GetAllAsync());
 
     // GET /Genre/Create : shows the empty form

@@ -2,6 +2,7 @@
 
 @{
     ViewData["Title"] = "Liste des Films";
+    var isAdmin = User.IsInRole(Roles.Admin);
 }
 
 <style>
@@ -47,7 +48,10 @@
 </style>
 
 <h2 class="page-title">Liste des Films</h2>
-<p class="page-title"><a asp-action="Create" class="btn btn-primary btn-sm">Nouveau film</a></p>
+@if (isAdmin)
+{
+    <p class="page-title"><a asp-action="Create" class="btn btn-primary btn-sm">Nouveau film</a></p>
+}
 
 <table class="movies-table">
     <thead>
@@ -79,8 +83,11 @@
                 <td>@movie.Genre?.Name</td>
                 <td><div class="thumb"></div></td>
                 <td>
-                    <a asp-action="Edit" asp-route-id="@movie.Id">Modifier</a> |
+                    @if (isAdmin)
+                    {
+                    <a asp-action="Edit" asp-route-id="@movie.Id">Modifier</a> <span>|</span>
                     <a asp-action="Delete" asp-route-id="@movie.Id">Supprimer</a>
+                    }
                 </td>
             </tr>
         }

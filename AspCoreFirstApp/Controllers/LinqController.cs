@@ -1,10 +1,14 @@
+using AspCoreFirstApp.Models;
 using AspCoreFirstApp.Services;
 using AspCoreFirstApp.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AspCoreFirstApp.Controllers;
 
 // Shows the result of the 12 LINQ queries of TP4 on one page. The queries are in the services.
+// Contains the rentals of the customers: administrators only.
+[Authorize(Roles = Roles.Admin)]
 public class LinqController(
     IMovieService movies,
     IGenreService genres,

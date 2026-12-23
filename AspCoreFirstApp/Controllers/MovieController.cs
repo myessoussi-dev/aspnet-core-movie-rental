@@ -1,6 +1,7 @@
 using AspCoreFirstApp.Models;
 using AspCoreFirstApp.Services;
 using AspCoreFirstApp.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
@@ -8,6 +9,9 @@ namespace AspCoreFirstApp.Controllers;
 
 // Attribute routing (TP1 question 4): every URL is declared on the controller itself.
 // The controller only talks to services: no DbContext, no repository (TP4).
+// Closed by default: every action needs a connected user, the public ones are opened with [AllowAnonymous]
+// and the catalog management is limited to administrators. (Two [Authorize] add up: both must pass.)
+[Authorize]
 [Route("Movie")]
 public class MovieController(
     IMovieService movies,
@@ -18,6 +22,7 @@ public class MovieController(
     ILogger<MovieController> logger) : Controller
 {
     // GET /Movie  and  GET /Movie/Index?sortOrder=name_desc&page=2&pageSize=5
+    [AllowAnonymous]
     [HttpGet("")]
     [HttpGet("Index")]
     public async Task<IActionResult> Index(string? sortOrder, int page = 1, int pageSize = 5)
@@ -34,6 +39,7 @@ public class MovieController(
     }
 
     // GET /Movie/Search?keyword=inter&genreId=...&onlyAvailable=true : every filter is optional
+    [AllowAnonymous]
     [HttpGet("Search")]
     public async Task<IActionResult> Search(string? keyword, Guid? genreId, bool onlyAvailable = false)
         => View(new MovieSearchViewModel
@@ -46,6 +52,7 @@ public class MovieController(
         });
 
     // GET /Movie/Details/1
+    [AllowAnonymous]
     [HttpGet("Details/{id:int}")]
     public async Task<IActionResult> Details(int id)
     {
@@ -100,6 +107,7 @@ public class MovieController(
     }
 
     // GET /Movie/Create : empty form
+    [Authorize(Roles = Roles.Admin)]
     [HttpGet("Create")]
     public async Task<IActionResult> Create()
     {
@@ -108,6 +116,7 @@ public class MovieController(
     }
 
     // POST /Movie/Create
+    [Authorize(Roles = Roles.Admin)]
     [HttpPost("Create")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create([Bind("Name,GenreId")] Movie movie)   // Id and IsAvailable are never bound
@@ -124,6 +133,7 @@ public class MovieController(
     }
 
     // GET /Movie/Edit/1 : form pre-filled with the current values
+    [Authorize(Roles = Roles.Admin)]
     [HttpGet("Edit/{id:int}")]
     public async Task<IActionResult> Edit(int id)
     {
@@ -136,6 +146,7 @@ public class MovieController(
     }
 
     // POST /Movie/Edit/1
+    [Authorize(Roles = Roles.Admin)]
     [HttpPost("Edit/{id:int}")]
     [ValidateAntiForgeryToken]
     // [FromRoute]: id comes ONLY from the URL. Without it, a form field "Id" would win over the route
@@ -157,6 +168,7 @@ public class MovieController(
     }
 
     // GET /Movie/Delete/1 : confirmation page
+    [Authorize(Roles = Roles.Admin)]
     [HttpGet("Delete/{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
@@ -167,6 +179,7 @@ public class MovieController(
     // POST /Movie/Delete/1 : actual deletion
     // Named DeleteConfirmed because C# forbids two methods with the same signature Delete(int);
     // ActionName keeps "Delete" as the action name for routing and the form tag helper.
+    [Authorize(Roles = Roles.Admin)]
     [HttpPost("Delete/{id:int}")]
     [ActionName("Delete")]
     [ValidateAntiForgeryToken]
@@ -178,6 +191,7 @@ public class MovieController(
     }
 
     // GET /Movie/released/2020/03  and  /Movie/released/2020  (TP1 questions 1-3)
+    [AllowAnonymous]
     [HttpGet("released/{year:int:length(4)}/{month:int:range(1,12)?}")]
     public IActionResult ByRelease(int year, int? month)
     {

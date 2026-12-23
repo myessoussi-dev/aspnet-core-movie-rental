@@ -1,12 +1,15 @@
 using AspCoreFirstApp.Models;
 using AspCoreFirstApp.Services;
 using AspCoreFirstApp.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace AspCoreFirstApp.Controllers;
 
 // Conventional routing (no attribute): URLs come from the "default" route in Program.cs.
+// Names and emails of the customers: administrators only.
+[Authorize(Roles = Roles.Admin)]
 public class CustomerController(ICustomerService customers, IMovieService movies) : Controller
 {
     // GET /Customer

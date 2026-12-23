@@ -107,6 +107,8 @@
         </ul>
     }
 
+    @if (User.Identity?.IsAuthenticated ?? false)
+    {
     <h4>Donner un avis</h4>
     <form asp-action="AddReview" asp-route-id="@Model.Movie.Id">
         <div asp-validation-summary="ModelOnly" class="text-danger"></div>
@@ -127,13 +129,21 @@
         </div>
         <button type="submit" class="btn btn-primary btn-sm mt-2">Envoyer</button>
     </form>
+    }
+    else
+    {
+        <p><a asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/Movie/Details/@Model.Movie.Id">Connectez-vous</a> pour donner un avis.</p>
+    }
 </section>
 
 <div style="width: 60%; margin: 0 auto;">
-    <a asp-action="Index">← Retour à la liste</a> |
-    <a asp-action="Edit" asp-route-id="@Model.Movie.Id">Modifier</a> |
-    <a asp-action="Delete" asp-route-id="@Model.Movie.Id">Supprimer</a> |
-    <a asp-controller="Customer" asp-action="ByMovie" asp-route-id="@Model.Movie.Id">Voir les clients</a>
+    <a asp-action="Index">← Retour à la liste</a>
+    @if (User.IsInRole(Roles.Admin))
+    {
+        <span>|</span> <a asp-action="Edit" asp-route-id="@Model.Movie.Id">Modifier</a>
+        <span>|</span> <a asp-action="Delete" asp-route-id="@Model.Movie.Id">Supprimer</a>
+        <span>|</span> <a asp-controller="Customer" asp-action="ByMovie" asp-route-id="@Model.Movie.Id">Voir les clients</a>
+    }
 </div>
 
 @section Scripts {

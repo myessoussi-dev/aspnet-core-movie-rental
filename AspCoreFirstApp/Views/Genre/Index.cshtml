@@ -1,6 +1,7 @@
 @model List<AspCoreFirstApp.Models.Genre>
 @{
     ViewData["Title"] = "Genres";
+    var isAdmin = User.IsInRole(Roles.Admin);
 }
 
 <h1>Genres</h1>
@@ -10,7 +11,10 @@
     <div class="alert alert-danger">@error</div>
 }
 
-<p><a asp-action="Create" class="btn btn-primary btn-sm">Nouveau genre</a></p>
+@if (isAdmin)
+{
+    <p><a asp-action="Create" class="btn btn-primary btn-sm">Nouveau genre</a></p>
+}
 <table class="table">
     <thead>
         <tr>
@@ -24,8 +28,11 @@
             <tr>
                 <td>@genre.Name</td>
                 <td>
-                    <a asp-action="Edit" asp-route-id="@genre.Id">Modifier</a> |
+                    @if (isAdmin)
+                    {
+                    <a asp-action="Edit" asp-route-id="@genre.Id">Modifier</a> <span>|</span>
                     <a asp-action="Delete" asp-route-id="@genre.Id">Supprimer</a>
+                    }
                 </td>
             </tr>
         }

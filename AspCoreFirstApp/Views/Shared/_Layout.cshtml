@@ -1,5 +1,5 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="fr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -35,14 +35,22 @@
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Movie" asp-action="Search">Rechercher</a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Linq" asp-action="Index">LINQ</a>
-                        </li>
+                        @* Hiding a link is only comfort: the real protection is [Authorize] on the controller *@
+                        @if (User.IsInRole(AspCoreFirstApp.Models.Roles.Admin))
+                        {
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Customer" asp-action="Index">Clients</a>
                         </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="UserManagement" asp-action="Index">Utilisateurs</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Linq" asp-action="Index">LINQ</a>
+                        </li>
+                        }
                     </ul>
-                </div>
+                    <partial name="_LoginPartial" />
+                    </div>
             </div>
         </nav>
     </header>
